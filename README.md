@@ -112,4 +112,4 @@ Requires [Python 3.11](https://www.python.org/downloads/) or later (with Tkinter
 
 ### Translation
 
-Each Chinese row is replaced by the **official Global client text** when it has a single translation; otherwise by a local machine translation that passes a quality filter. Anything else stays Chinese. IDs, order and every other column are kept, and the page index is rebuilt and validated. Coverage for tables 1195672 is in the table above (English: 516,192 of 518,230 rows; 351,904 official).
+Each Chinese row is replaced by the **official Global client text** when it has a single translation; otherwise by a local machine translation that passes a quality filter. Anything else stays Chinese. IDs, order and every other column are kept, and the page index is rebuilt and validated. Coverage for tables 1232776 is in the table above (English: 559,490 of 563,687 rows; 425,734 official).

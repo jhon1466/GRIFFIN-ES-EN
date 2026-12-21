@@ -92,7 +92,10 @@ def encode_protected(text: str) -> tuple[str, list[str]]:
 
 CYRILLIC = re.compile(r"[Ѐ-ӿ]")
 CJK = re.compile(r"[一-鿿]")
-REPEAT = re.compile(r"(.{2,8}){4,}")
+REPEAT = re.compile(r"(.{2,8})\1{4,}")
+# What a model writes when it does not know or refuses ("I am sorry", "I cannot translate", "lo siento"): never game text unless the source says it
+REFUSAL = re.compile(r"\b(i am sorry|i'm sorry|i apologi[sz]e|i can(?:no|')t (?:help|translate|provide|assist)|as an ai|sorry, but|lo siento|no puedo (?:traducir|ayudar))", re.I)
+APOLOGY_CN = re.compile(r"抱歉|对不起|不好意思|遗憾")
 
 
 def is_sane(source: str, value: str) -> bool:
@@ -106,6 +109,8 @@ def is_sane(source: str, value: str) -> bool:
     if CJK.search(TOKEN.sub("", value)):   # Chinese left outside the format tokens = not translated
         return False
     if REPEAT.search(value) and not REPEAT.search(source):
+        return False
+    if REFUSAL.search(value) and not APOLOGY_CN.search(source):
         return False
     if len(value) > 6 * len(source) + 30:
         return False

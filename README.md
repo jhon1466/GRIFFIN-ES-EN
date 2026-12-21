@@ -49,12 +49,12 @@ Si el juego está en `C:\Program Files`, Windows pedirá permiso de administrado
 
 Cada fila china de las tablas se sustituye por el texto **oficial del cliente Global** cuando tiene una traducción única; si no, por una traducción automática local que pasa un filtro de calidad (mismas variables, etiquetas y saltos de línea). Lo que no pasa el filtro se queda en chino. Se conservan IDs, orden y el resto de columnas, y el índice de páginas se reconstruye y se valida.
 
-Tablas 1195672 (cliente 4.0.5136 de PC y 4.0.5137 de Android), de 518.230 filas:
+Tablas 1232776 (cliente 4.0.5142 de PC y 4.0.5137 de Android), de 563.687 filas:
 
 | Idioma | Traducidas | Oficiales | Automáticas |
 |---|---|---|---|
-| Español | 516.104 | 335.326 | 180.778 |
-| English | 516.192 | 351.904 | 164.288 |
+| Español | 559.547 | 368.641 | 190.906 |
+| English | 559.490 | 425.734 | 133.756 |
 
 El texto dibujado dentro de imágenes no está en las tablas y no se traduce.
 
@@ -70,9 +70,9 @@ El texto dibujado dentro de imágenes no está en las tablas y no se traduce.
 ### Compilar
 
 ```
-python tools/build_patch_zip.py --tables <carpeta con LangPackageTableCn*Data.bytes originales> --stc 1195672 --locale es
-python tools/build_patch_zip.py --tables <la misma carpeta> --stc 1195672 --locale en
-copy dist\gf2-*-android-1.0.0.zip patch\
+python tools/build_patch_zip.py --tables <carpeta con LangPackageTableCn*Data.bytes originales> --stc 1232776 --locale es
+python tools/build_patch_zip.py --tables <la misma carpeta> --stc 1232776 --locale en
+copy dist\gf2-*-android-1.4.0.zip patch\
 flutter build apk --release
 python pc/package_release.py
 ```

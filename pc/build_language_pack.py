@@ -37,6 +37,11 @@ def local_sources() -> tuple[set[str], set[str]]:
     """Chinese texts of the main and builtin tables of every pinned build whose original backup exists on this machine."""
     main: set[str] = set()
     builtin: set[str] = set()
+    for game_dir in patcher.find_game_dirs():   # registers the hot-updated builds (dyn-...) of the installed clients, whose backup exists
+        try:
+            patcher.inspect_game(game_dir)
+        except patcher.PatchError:
+            pass
     for profile in patcher.PROFILES:
         backup_dir, _ = patcher.state_paths(profile)
         main_path = backup_dir / patcher.TABLES[0]
@@ -83,6 +88,7 @@ def main() -> int:
                 pack[section][locale] = entries
                 pack["machine"][section][locale] = machine_keys
                 print(f"{section}/{locale}: {len(entries):,} textos ({len(machine_keys):,} automáticos)")
+    print(f"Traducciones revisadas aplicadas: {language_pack.apply_curated(pack):,}")
     path = language_pack.write_pack(pack, args.output)
     print(f"Paquete: {path} ({path.stat().st_size:,} bytes)")
     return 0

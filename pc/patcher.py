@@ -19,9 +19,9 @@ from pathlib import Path
 import language_pack
 from table_codec import extract_texts, replace_table_text, validate_structure, validate_subset_structure
 
-ARCHIVE_URL = "https://gf2-us-cdn.sunborngame.com/prod/data/1151583/bk_stc_pb.zip"
-ARCHIVE_SIZE = 183_858_679
-ARCHIVE_SHA256 = "62f327e14caef69358836f15f823a71fb41abcf4c571dd80142c2e0352f97815"
+ARCHIVE_URL = "https://gf2-us-cdn.sunborngame.com/prod/data/1229935/bk_stc_pb.zip"
+ARCHIVE_SIZE = 217_089_336
+ARCHIVE_SHA256 = "1dd29d22f3c20cb2950ab2d725c56f5ef6722629e9af83a6707bf917a53e2aed"
 LOCAL = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
 STATE_ROOT = LOCAL / "Griffin" / "ClientPatcher"
 MACHINE_TRANSLATION_CACHE = STATE_ROOT / "cache" / "machine-translations-v1.json.gz"
@@ -292,7 +292,7 @@ def pinned_download(path: Path, url: str, expected_size: int, expected_hash: str
 def sources() -> Path:
     cache = STATE_ROOT / "cache"
     archive_cache = cache / "official-global-tables.zip"
-    temp_archive = Path(tempfile.gettempdir()) / "griffin-global-tables-1151583.zip"
+    temp_archive = Path(tempfile.gettempdir()) / "griffin-global-tables-1229935.zip"
     cache.mkdir(parents=True, exist_ok=True)
     if temp_archive.is_file() and temp_archive.stat().st_size == ARCHIVE_SIZE and sha256(temp_archive.read_bytes()) == ARCHIVE_SHA256 and not archive_cache.exists():
         shutil.copyfile(temp_archive, archive_cache)

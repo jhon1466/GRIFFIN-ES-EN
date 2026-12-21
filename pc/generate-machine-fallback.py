@@ -119,6 +119,58 @@ def is_sane(source: str, value: str) -> bool:
     return True
 
 
+ANGLE = re.compile(r"<[^<>]{1,256}>")
+COLORED = re.compile(r"<color=([^<>]{1,40})>([^<>]{1,80})</color>")
+LINE_SPLIT = re.compile(r"(\\n|\r\n|\n)")
+END_PUNCT = re.compile(r"[。.！!？?…~）)」』”\"'》>:：;；,，、]\s*$")
+
+
+def tidy(source: str, value: str) -> str:
+    """The models end almost everything with a period: a name or a button ("莉丝贝特" -> "Lisbeth.") must not get one the Chinese does not have."""
+    value = value.strip()
+    if value.endswith(".") and not value.endswith("..") and not END_PUNCT.search(source):
+        value = value[:-1].rstrip()
+    return value
+
+
+def is_sane_untagged(source: str, value: str) -> bool:
+    """is_sane for the tag-free translation of a tagged text: the <...> tags may be missing, every other token must stay."""
+    stripped = ANGLE.sub("", source)
+    if not value.strip() or CJK.search(TOKEN.sub("", value)) or REFUSAL.search(value) and not APOLOGY_CN.search(source):
+        return False
+    if CYRILLIC.search(value) or (REPEAT.search(value) and not REPEAT.search(stripped)) or len(value) > 6 * len(stripped) + 30:
+        return False
+    return sorted(t for t in TOKEN.findall(stripped) if not ANGLE.fullmatch(t)) == sorted(t for t in TOKEN.findall(value) if not ANGLE.fullmatch(t))
+
+
+def whole_lines(model, sources: list[str]) -> dict[str, str]:
+    """Tagged texts translated line by line with their tags removed, so each sentence is translated whole (span by span the models broke it up:
+    "指挥官等级达到<color>16</color>" -> "El comandante está arriba.Nivel 16"). Colored numbers ({0}, 50%, 16) get their color back."""
+    plan: list[tuple[str, list[str]]] = []
+    lines: list[str] = []
+    for source in sources:
+        parts = LINE_SPLIT.split(source)
+        plan.append((source, parts))
+        for index, part in enumerate(parts):
+            if index % 2 == 0 and ANGLE.sub("", part).strip():
+                lines.append(ANGLE.sub("", part).strip())
+    translated = iter(batch_translate(model, lines)) if lines else iter(())
+    out: dict[str, str] = {}
+    for source, parts in plan:
+        pieces = []
+        for index, part in enumerate(parts):
+            if index % 2 == 1 or not ANGLE.sub("", part).strip():
+                pieces.append(part if index % 2 == 1 else "")
+                continue
+            value = tidy(ANGLE.sub("", part), next(translated, ""))
+            for color, inner in COLORED.findall(part):
+                if not CJK.search(inner) and inner in value:
+                    value = value.replace(inner, f"<color={color}>{inner}</color>", 1)
+            pieces.append(value)
+        out[source] = "".join(pieces).strip()
+    return out
+
+
 def segment_only(model, sources: list[str]) -> dict[str, str]:
     """Translate only the text between the format tokens (each span alone), keeping every token exactly."""
     plan: list[tuple[str, list[tuple[str, str]]]] = []
@@ -253,9 +305,16 @@ def main() -> int:
         for values in existing.values():
             if values.pop("es", None):
                 purged += 1
+    redo_tagged = os.environ.get("GRIFFIN_REDO_TAGGED") == "1"   # the span-by-span texts of older runs: translate them whole again
     for source, values in existing.items():
         for locale in ("en", "es"):
-            if values.get(locale) and not is_sane(source, values[locale]):
+            if values.get(locale):
+                values[locale] = tidy(source, values[locale])
+            if redo_tagged and values.get(locale) and ANGLE.search(source):
+                del values[locale]
+                purged += 1
+                continue
+            if values.get(locale) and not (is_sane(source, values[locale]) or is_sane_untagged(source, values[locale])):
                 del values[locale]
                 purged += 1
         if values.get("es") and values.get("es") == values.get("en") and CJK.search(source):
@@ -275,28 +334,26 @@ def main() -> int:
 
     rejected = 0
     def translate_and_restore(model, sources: list[str]) -> dict[str, str]:
-        """Strings without tags are translated whole ({0} stays in the text); strings with tags or escapes are translated span by span so the
-        tags stay exact. Everything goes through is_sane; what is still garbage is left out (A-130)."""
+        """Strings without tags are translated whole ({0} stays in the text); strings with tags span by span, and when that is garbage, whole line
+        by line without the tags (whole_lines). Everything goes through the quality filter; what is still garbage is left out (A-130)."""
         nonlocal rejected
         plain = [source for source in sources if not PROT.search(source)]
         tagged = [source for source in sources if PROT.search(source)]
         restored: dict[str, str] = {}
         if plain:
             for source, value in zip(plain, batch_translate(model, plain)):
-                restored[source] = value.strip()
+                restored[source] = tidy(source, value)
         if tagged:
-            restored.update(segment_only(model, tagged))
+            restored.update({source: tidy(source, value) for source, value in segment_only(model, tagged).items()})
         bad = [source for source, value in restored.items() if not is_sane(source, value)]
-        if bad:
-            # one more try, span by span (plain strings that came out wrong; tagged ones were already done that way)
-            retried = segment_only(model, [source for source in bad if source in plain]) if any(source in plain for source in bad) else {}
-            for source in bad:
-                value = retried.get(source, "")
-                if value and is_sane(source, value):
-                    restored[source] = value
-                else:
-                    del restored[source]
-                    rejected += 1
+        retried = whole_lines(model, bad) if bad else {}
+        for source in bad:
+            value = retried.get(source, "")
+            if value and (is_sane(source, value) or is_sane_untagged(source, value)):
+                restored[source] = value
+            else:
+                del restored[source]
+                rejected += 1
         return restored
 
     def write_cache() -> None:

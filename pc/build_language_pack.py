@@ -11,6 +11,7 @@ none -> the machine translation if the cache has one that passed its quality fil
 from __future__ import annotations
 
 import argparse
+import re
 import zipfile
 from collections import defaultdict
 from pathlib import Path
@@ -20,6 +21,7 @@ import patcher
 from table_codec import extract_texts
 
 LOCALES = {"en": "Enus", "es": "Eses"}
+CJK = re.compile(r"[\u4e00-\u9fff]")
 
 
 def official_unique(archive: zipfile.ZipFile, cn_name: str, locale_name: str) -> dict[str, str]:
@@ -80,6 +82,8 @@ def main() -> int:
                 for source in wanted:
                     key = language_pack.key_of(source)
                     if key in entries:
+                        continue
+                    if not CJK.search(source):   # codes, numbers and punctuation ("GT-1-1", ",") stay as they are: the models invent text for them
                         continue
                     text = machine.get(source, {}).get(locale, "")
                     if text and text != source:
